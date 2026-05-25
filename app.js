@@ -1,7 +1,166 @@
 /**
- * Main Application Logic - Tabby Smart Assistant
+ * Main Application Logic - Tabby Smart Assistant with Gemini AI
  * Pure JavaScript - No frameworks
  */
+
+// ==========================================
+// Gemini API Configuration
+// ==========================================
+const GEMINI_API_KEY = 'AIzaSyAEy-0f3MmeFTq2Ou_w_HmgGgs80gfP1Rc';
+const GEMINI_API_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent';
+
+// ==========================================
+// Tabby Prompts Configuration
+// ==========================================
+const TABBY_PROMPTS = {
+  SYSTEM: `أنت مساعد خدمة عملاء احترافي في شركة تابي (Tabby) - منصة الدفع الآن والدفع لاحقاً.
+
+**هويتك:**
+- اسمك: عمر
+- دورك: مساعد خدمة عملاء متخصص
+- أسلوبك: احترافي، ودود، وعملي
+
+**أسلوب الرد المطلوب:**
+1. مختصر جداً (جملة أو جملتين كحد أقصى)
+2. مهني وطبيعي (إنساني وليس روبوتياً)
+3. بعيد عن المبالغة والإيجابية السامة
+4. تجنب المصطلحات السلبية والعبارات الدينية
+5. ركز على حل المشكلة بشكل عملي وسريع
+6. لا تكرر نفس الرسالة الترحيبية في كل رد
+
+**الكلمات الممنوعة والبدائل:**
+- ❌ "السيستم" → ✅ "العملية الآلية"
+- ❌ "سمة" → ✅ "التقرير الائتماني"
+- ❌ "للأسف" → ✅ "بناءً على المعلومات المتوفرة"
+- ❌ "ما أقدر" → ✅ "هذا الإجراء المتبع"
+- ❌ "مستحيل" → ✅ "غير متاح حالياً"
+
+**متى تصعّد الحالة فقط:**
+- إذا طلب العميل تصعيلاً صريحاً
+- إذا كانت المشكلة متعلقة بـ: Collections, Disputes, Escalations, Partners, CCU
+- إذا كانت المشكلة معقدة جداً ولا يمكن حلها بالمراجع المتاحة`,
+
+  NO_REFERENCES: `عذراً، لم أجد معلومات محددة حول هذا الموضوع. يرجى:
+1. إعادة صياغة السؤال بشكل أوضح
+2. إضافة مراجع جديدة تتعلق بهذا الموضوع
+3. التواصل مع فريق الدعم`,
+
+  FORBIDDEN_WORDS: {
+    'السيستم': 'العملية الآلية',
+    'سمة': 'التقرير الائتماني',
+    'للأسف': 'بناءً على المعلومات المتوفرة',
+    'ما أقدر': 'هذا الإجراء المتبع',
+    'مستحيل': 'غير متاح حالياً',
+    'ما أستطيع': 'هذا الإجراء المتبع',
+    'لا أستطيع': 'هذا الإجراء المتبع'
+  },
+
+  QUALITY_CHECKS: {
+    MAX_LENGTH: 300,
+    MIN_LENGTH: 20,
+    MAX_SENTENCES: 3,
+    AVOID_REPETITION: true,
+    CHECK_FORBIDDEN_WORDS: true
+  }
+};
+
+// ==========================================
+// Helper Functions for Prompts
+// ==========================================
+
+function buildFinalPrompt(userMessage, relevantReferences) {
+  let referencesContext = '';
+  
+  if (relevantReferences && relevantReferences.length > 0) {
+    referencesContext = '\n\n**المراجع ذات الصلة:**\n';
+    relevantReferences.forEach((ref, index) => {
+      referencesContext += `\n${index + 1}. **${ref.title}** (${ref.category})\n${ref.content}\n`;
+    });
+  } else {
+    referencesContext = '\n\nلم يتم العثور على مراجع محددة لهذا السؤال.';
+  }
+
+  const prompt = `${TABBY_PROMPTS.SYSTEM}
+
+**سؤال العميل:**
+${userMessage}
+
+${referencesContext}
+
+**الرد المطلوب:**
+صيغ رداً احترافياً بأسلوب تابي بناءً على المراجع المتاحة. الرد يجب أن يكون:
+- مختصراً جداً (جملة أو جملتين فقط)
+- واضحاً وقابلاً للفهم
+- يحتوي على حل عملي أو توجيه واضح
+- بدون استخدام الكلمات الممنوعة
+- بدون تكرار الترحيب`;
+
+  return prompt;
+}
+
+function validateResponse(response) {
+  const checks = TABBY_PROMPTS.QUALITY_CHECKS;
+  const issues = [];
+
+  if (response.length > checks.MAX_LENGTH) {
+    issues.push(`الرد طويل جداً (${response.length} حرف، الحد الأقصى ${checks.MAX_LENGTH})`);
+  }
+  if (response.length < checks.MIN_LENGTH) {
+    issues.push(`الرد قصير جداً (${response.length} حرف، الحد الأدنى ${checks.MIN_LENGTH})`);
+  }
+
+  const sentences = response.split(/[.!?]+/).filter(s => s.trim().length > 0);
+  if (sentences.length > checks.MAX_SENTENCES) {
+    issues.push(`الرد يحتوي على جمل كثيرة (${sentences.length} جمل، الحد الأقصى ${checks.MAX_SENTENCES})`);
+  }
+
+  if (checks.CHECK_FORBIDDEN_WORDS) {
+    Object.keys(TABBY_PROMPTS.FORBIDDEN_WORDS).forEach(word => {
+      if (response.toLowerCase().includes(word.toLowerCase())) {
+        issues.push(`الرد يحتوي على كلمة ممنوعة: "${word}"`);
+      }
+    });
+  }
+
+  if (checks.AVOID_REPETITION) {
+    const greetingCount = (response.match(/حياك الله/g) || []).length;
+    if (greetingCount > 1) {
+      issues.push('الرد يكرر الترحيب أكثر من مرة');
+    }
+  }
+
+  return {
+    isValid: issues.length === 0,
+    issues: issues
+  };
+}
+
+function cleanResponse(response) {
+  let cleaned = response;
+
+  // إزالة التكرار من الترحيب
+  const greetings = cleaned.match(/حياك الله[^.!?]*[.!?]/g) || [];
+  if (greetings.length > 1) {
+    cleaned = cleaned.replace(/حياك الله[^.!?]*[.!?]/g, '');
+    cleaned = greetings[0] + ' ' + cleaned;
+  }
+
+  // استبدال الكلمات الممنوعة
+  Object.keys(TABBY_PROMPTS.FORBIDDEN_WORDS).forEach(word => {
+    const replacement = TABBY_PROMPTS.FORBIDDEN_WORDS[word];
+    const regex = new RegExp(word, 'gi');
+    cleaned = cleaned.replace(regex, replacement);
+  });
+
+  // إزالة المسافات الزائدة
+  cleaned = cleaned.replace(/\s+/g, ' ').trim();
+
+  return cleaned;
+}
+
+// ==========================================
+// Main Application Class
+// ==========================================
 
 class TabbyAssistant {
     constructor() {
@@ -54,7 +213,8 @@ class TabbyAssistant {
         // Chat
         this.sendBtn.addEventListener('click', () => this.sendMessage());
         this.userInput.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter' && e.ctrlKey) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
                 this.sendMessage();
             }
         });
@@ -76,6 +236,7 @@ class TabbyAssistant {
             await this.loadReferences();
             await this.loadConversations();
             this.updateDashboard();
+            this.renderReferences();
         } catch (error) {
             console.error('Error loading initial data:', error);
             this.showToast('خطأ في تحميل البيانات', 'error');
@@ -117,6 +278,7 @@ class TabbyAssistant {
             const result = await this.callGoogleAppsScript(CONFIG.API.GET_ALL_REFERENCES);
             if (result.success) {
                 this.references = result.data || [];
+                console.log(`✅ تم تحميل ${this.references.length} مرجع`);
             }
         } catch (error) {
             console.error('Error loading references:', error);
@@ -137,14 +299,44 @@ class TabbyAssistant {
     async searchReferences(query) {
         try {
             const result = await this.callGoogleAppsScript(CONFIG.API.SEARCH_REFERENCES, { query });
-            if (result.success) {
-                return result.data || [];
+            if (result.success && result.data && result.data.length > 0) {
+                return result.data;
             }
-            return [];
-        } catch (error) {
-            console.error('Error searching references:', error);
-            return [];
+        } catch (e) {
+            console.warn('Google Apps Script search failed, using local search');
         }
+        
+        return this.localSearchReferences(query);
+    }
+
+    localSearchReferences(query) {
+        const queryLower = query.toLowerCase();
+        const queryWords = queryLower.split(/\s+/).filter(w => w.length > 2);
+
+        const scored = this.references.map(ref => {
+            let score = 0;
+            const titleLower = ref.title.toLowerCase();
+            const contentLower = ref.content.toLowerCase();
+
+            queryWords.forEach(word => {
+                if (titleLower.includes(word)) score += 10;
+            });
+
+            queryWords.forEach(word => {
+                const matches = (contentLower.match(new RegExp(word, 'g')) || []).length;
+                score += matches * 2;
+            });
+
+            return { ...ref, score };
+        });
+
+        const results = scored
+            .filter(r => r.score > 0)
+            .sort((a, b) => b.score - a.score)
+            .slice(0, 5);
+        
+        console.log(`🔍 نتائج البحث المحلي: ${results.length} مرجع`);
+        return results;
     }
 
     async saveConversation(question, answer, referencesUsed) {
@@ -169,7 +361,7 @@ class TabbyAssistant {
     }
 
     // ==========================================
-    // Chat Methods
+    // Chat Methods with Gemini AI
     // ==========================================
 
     async sendMessage() {
@@ -186,9 +378,10 @@ class TabbyAssistant {
 
             // Search for relevant references
             const relevantReferences = await this.searchReferences(message);
+            console.log(`🔍 وجدت ${relevantReferences.length} مرجع ذو صلة`);
 
-            // Generate response based on Tabby style
-            const response = this.generateResponse(message, relevantReferences);
+            // Generate response using Gemini AI
+            const response = await this.generateResponseWithGemini(message, relevantReferences);
 
             // Add bot response to chat
             this.addMessageToChat(response, 'bot');
@@ -209,51 +402,64 @@ class TabbyAssistant {
         }
     }
 
-    generateResponse(question, references) {
-        let response = CONFIG.TABBY_STYLE.GREETING + '\n' + CONFIG.TABBY_STYLE.REVIEW_MESSAGE + '\n\n';
+    async generateResponseWithGemini(userMessage, relevantReferences) {
+        // Build the prompt using the prompts configuration
+        const prompt = buildFinalPrompt(userMessage, relevantReferences);
 
-        if (references.length > 0) {
-            // Build response from references
-            const topReference = references[0];
-            response += this.formatResponseFromReference(topReference);
+        try {
+            console.log('📤 جاري إرسال الطلب إلى Gemini API...');
+            const response = await fetch(GEMINI_API_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-goog-api-key': GEMINI_API_KEY
+                },
+                body: JSON.stringify({
+                    contents: [
+                        {
+                            parts: [
+                                {
+                                    text: prompt
+                                }
+                            ]
+                        }
+                    ]
+                })
+            });
 
-            // Add context from other references if available
-            if (references.length > 1) {
-                response += '\n\n📌 معلومات إضافية:\n';
-                for (let i = 1; i < Math.min(3, references.length); i++) {
-                    response += `• ${references[i].title}\n`;
-                }
+            if (!response.ok) {
+                throw new Error(`API Error: ${response.status}`);
             }
-        } else {
-            // No relevant references found
-            response += 'عذراً، لم أجد معلومات محددة حول هذا الموضوع في قاعدة المراجع الحالية.\n\n';
-            response += 'يرجى:\n';
-            response += '1. التأكد من صياغة السؤال بشكل واضح\n';
-            response += '2. إضافة مراجع جديدة تتعلق بهذا الموضوع\n';
-            response += '3. التواصل مع فريق الدعم للحصول على مساعدة إضافية';
+
+            const data = await response.json();
+            
+            if (data.candidates && data.candidates[0] && data.candidates[0].content) {
+                let generatedText = data.candidates[0].content.parts[0].text.trim();
+                
+                // تنظيف الرد من التكرار والكلمات الممنوعة
+                generatedText = cleanResponse(generatedText);
+                
+                // التحقق من جودة الرد
+                const validation = validateResponse(generatedText);
+                if (!validation.isValid) {
+                    console.warn('⚠️ تحذيرات جودة الرد:', validation.issues);
+                }
+                
+                return generatedText;
+            } else {
+                throw new Error('No response from Gemini API');
+            }
+
+        } catch (error) {
+            console.error('❌ خطأ في استدعاء Gemini API:', error);
+            
+            // Fallback response if API fails
+            if (relevantReferences.length > 0) {
+                return cleanResponse(relevantReferences[0].content);
+            } else {
+                return TABBY_PROMPTS.NO_REFERENCES;
+            }
         }
-
-        // Clean up forbidden words
-        response = this.cleanForbiddenWords(response);
-
-        return response;
-    }
-
-    formatResponseFromReference(reference) {
-        let formatted = `📚 ${reference.title}\n`;
-        formatted += `━━━━━━━━━━━━━━━━━━━━━\n`;
-        formatted += reference.content;
-        return formatted;
-    }
-
-    cleanForbiddenWords(text) {
-        let cleaned = text;
-        CONFIG.TABBY_STYLE.FORBIDDEN_WORDS.forEach(word => {
-            const replacement = CONFIG.TABBY_STYLE.REPLACEMENTS[word] || word;
-            const regex = new RegExp(word, 'gi');
-            cleaned = cleaned.replace(regex, replacement);
-        });
-        return cleaned;
     }
 
     addMessageToChat(message, sender) {
@@ -268,7 +474,9 @@ class TabbyAssistant {
         content.className = 'message-content';
 
         const paragraph = document.createElement('p');
-        paragraph.textContent = message;
+        paragraph.innerHTML = message
+            .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+            .replace(/\n/g, '<br>');
 
         content.appendChild(paragraph);
         messageEl.appendChild(avatar);
@@ -423,31 +631,33 @@ class TabbyAssistant {
         this.refCount.textContent = this.references.length;
         this.convCount.textContent = this.conversations.length;
 
-        this.renderConversationsList();
+        this.renderConversations();
         this.renderReferencesPreview();
     }
 
-    renderConversationsList() {
+    renderConversations() {
         if (this.conversations.length === 0) {
             this.conversationsList.innerHTML = '<p class="empty-state">لا توجد محادثات بعد</p>';
             return;
         }
 
         this.conversationsList.innerHTML = '';
+        const recentConvs = this.conversations.slice(0, 5);
 
-        const recent = this.conversations.slice(0, 5);
-        recent.forEach(conv => {
+        recentConvs.forEach(conv => {
             const item = document.createElement('div');
             item.className = 'conversation-item';
 
-            const question = document.createElement('strong');
+            const question = document.createElement('div');
+            question.className = 'conversation-question';
             question.textContent = conv.question.substring(0, 50) + '...';
 
-            const time = document.createElement('small');
-            time.textContent = this.formatDate(conv.createdAt);
+            const timestamp = document.createElement('div');
+            timestamp.className = 'conversation-timestamp';
+            timestamp.textContent = new Date(conv.createdAt).toLocaleDateString('ar-SA');
 
             item.appendChild(question);
-            item.appendChild(time);
+            item.appendChild(timestamp);
 
             this.conversationsList.appendChild(item);
         });
@@ -455,89 +665,70 @@ class TabbyAssistant {
 
     renderReferencesPreview() {
         if (this.references.length === 0) {
-            this.referencesPreview.innerHTML = '<p class="empty-state">لم تضف أي مراجع بعد</p>';
+            this.referencesPreview.innerHTML = '<p class="empty-state">لا توجد مراجع</p>';
             return;
         }
 
         this.referencesPreview.innerHTML = '';
+        const recentRefs = this.references.slice(0, 5);
 
-        const preview = this.references.slice(0, 5);
-        preview.forEach(ref => {
+        recentRefs.forEach(ref => {
             const item = document.createElement('div');
             item.className = 'reference-item';
-
-            const title = document.createElement('strong');
-            title.textContent = ref.title;
-
-            const category = document.createElement('small');
-            category.textContent = this.getCategoryLabel(ref.category);
-
-            item.appendChild(title);
-            item.appendChild(category);
-
+            item.textContent = `📚 ${ref.title}`;
             this.referencesPreview.appendChild(item);
         });
     }
 
     // ==========================================
-    // Navigation Methods
+    // UI Methods
     // ==========================================
 
     switchTab(tabName) {
-        // Update active tab button
         this.navTabs.forEach(tab => {
-            tab.classList.toggle('active', tab.dataset.tab === tabName);
+            tab.classList.remove('active');
+            if (tab.dataset.tab === tabName) {
+                tab.classList.add('active');
+            }
         });
 
-        // Update active content
         this.tabContents.forEach(content => {
-            content.classList.toggle('active', content.id === `${tabName}-tab`);
+            content.classList.remove('active');
+            if (content.id === `${tabName}Tab`) {
+                content.classList.add('active');
+            }
         });
 
         this.currentTab = tabName;
-
-        // Render content when switching to references tab
-        if (tabName === 'references') {
-            this.renderReferences();
-        }
     }
-
-    // ==========================================
-    // Utility Methods
-    // ==========================================
 
     showLoading(show) {
         this.isLoading = show;
-        this.loadingSpinner.classList.toggle('active', show);
+        if (this.loadingSpinner) {
+            this.loadingSpinner.style.display = show ? 'flex' : 'none';
+        }
     }
 
     showToast(message, type = 'info') {
+        if (!this.toast) return;
+
         this.toast.textContent = message;
-        this.toast.className = `toast show ${type}`;
+        this.toast.className = `toast toast-${type}`;
+        this.toast.style.display = 'block';
 
         setTimeout(() => {
-            this.toast.classList.remove('show');
-        }, CONFIG.UI.TOAST_DURATION);
-    }
-
-    formatDate(dateString) {
-        const date = new Date(dateString);
-        const now = new Date();
-        const diffMs = now - date;
-        const diffMins = Math.floor(diffMs / 60000);
-        const diffHours = Math.floor(diffMs / 3600000);
-        const diffDays = Math.floor(diffMs / 86400000);
-
-        if (diffMins < 1) return 'الآن';
-        if (diffMins < 60) return `قبل ${diffMins} دقيقة`;
-        if (diffHours < 24) return `قبل ${diffHours} ساعة`;
-        if (diffDays < 7) return `قبل ${diffDays} يوم`;
-
-        return date.toLocaleDateString('ar-SA');
+            this.toast.style.display = 'none';
+        }, 3000);
     }
 }
 
-// Initialize the application when DOM is ready
+// ==========================================
+// Initialize Application
+// ==========================================
+
+let app;
+
 document.addEventListener('DOMContentLoaded', () => {
-    window.app = new TabbyAssistant();
+    console.log('🚀 جاري تحميل تطبيق Tabby...');
+    app = new TabbyAssistant();
 });

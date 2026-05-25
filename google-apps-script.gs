@@ -51,7 +51,7 @@ function doPost(e) {
 
 // Get all references
 function handleGetAllReferences() {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(REFERENCES_SHEET);
+  const sheet = SpreadsheetApp.openById(SHEET_ID).getSheetByName(REFERENCES_SHEET);
   const data = sheet.getDataRange().getValues();
   
   const references = [];
@@ -70,7 +70,7 @@ function handleGetAllReferences() {
 
 // Add new reference
 function handleAddReference(data) {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(REFERENCES_SHEET);
+  const sheet = SpreadsheetApp.openById(SHEET_ID).getSheetByName(REFERENCES_SHEET);
   const id = Utilities.getUuid();
   const now = new Date().toISOString();
   
@@ -88,7 +88,7 @@ function handleAddReference(data) {
 
 // Delete reference
 function handleDeleteReference(data) {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(REFERENCES_SHEET);
+  const sheet = SpreadsheetApp.openById(SHEET_ID).getSheetByName(REFERENCES_SHEET);
   const values = sheet.getDataRange().getValues();
   
   for (let i = 1; i < values.length; i++) {
@@ -103,7 +103,7 @@ function handleDeleteReference(data) {
 
 // Search references (simple text search)
 function handleSearchReferences(data) {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(REFERENCES_SHEET);
+  const sheet = SpreadsheetApp.openById(SHEET_ID).getSheetByName(REFERENCES_SHEET);
   const values = sheet.getDataRange().getValues();
   const query = data.query.toLowerCase();
   
@@ -147,7 +147,7 @@ function calculateRelevance(content, query) {
 
 // Add conversation record
 function handleAddConversation(data) {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CONVERSATIONS_SHEET);
+  const sheet = SpreadsheetApp.openById(SHEET_ID).getSheetByName(CONVERSATIONS_SHEET);
   const id = Utilities.getUuid();
   const now = new Date().toISOString();
   
@@ -164,7 +164,7 @@ function handleAddConversation(data) {
 
 // Get all conversations
 function handleGetConversations() {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CONVERSATIONS_SHEET);
+  const sheet = SpreadsheetApp.openById(SHEET_ID).getSheetByName(CONVERSATIONS_SHEET);
   const data = sheet.getDataRange().getValues();
   
   const conversations = [];

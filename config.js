@@ -5,7 +5,7 @@
 
 const CONFIG = {
     // Google Apps Script URL - REPLACE THIS WITH YOUR ACTUAL URL
-    GOOGLE_APPS_SCRIPT_URL: "https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/usercontent/exec",
+    GOOGLE_APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbwFKmq4zsEB8k01rQrWjLfrdIHi9LCU9hKEUqvRV314QSzDiBe3sUIx0zwI3E_m3sb4/exec",
     
     // API Endpoints
     API: {
