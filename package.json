@@ -1,0 +1,25 @@
+{
+  "name": "tabby-smart-assistant",
+  "version": "1.0.0",
+  "description": "تطبيق ويب ذكي لإدارة قاعدة معرفة خدمة العملاء مع نظام دردشة تفاعلي",
+  "main": "index.html",
+  "scripts": {
+    "start": "python -m http.server 8000",
+    "serve": "http-server",
+    "dev": "python -m http.server 8000"
+  },
+  "keywords": [
+    "tabby",
+    "customer-service",
+    "knowledge-base",
+    "chatbot",
+    "google-sheets",
+    "apps-script"
+  ],
+  "author": "Tabby Team",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yourusername/tabby-smart-assistant"
+  }
+}

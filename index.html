@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tabby Smart Assistant - مساعد تابي الذكي</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Navigation Header -->
+        <header class="app-header">
+            <div class="header-content">
+                <div class="logo-section">
+                    <h1 class="app-title">🤖 مساعد تابي الذكي</h1>
+                    <p class="app-subtitle">قاعدة معرفة ذكية لخدمة العملاء</p>
+                </div>
+                <nav class="nav-tabs">
+                    <button class="nav-tab active" data-tab="chat">الدردشة</button>
+                    <button class="nav-tab" data-tab="dashboard">لوحة التحكم</button>
+                    <button class="nav-tab" data-tab="references">إدارة المراجع</button>
+                </nav>
+            </div>
+        </header>
+
+        <!-- Main Content Area -->
+        <main class="app-main">
+            <!-- Chat Tab -->
+            <div class="tab-content active" id="chat-tab">
+                <div class="chat-container">
+                    <div class="chat-messages" id="chatMessages">
+                        <div class="message bot-message">
+                            <div class="message-avatar">🤖</div>
+                            <div class="message-content">
+                                <p>مرحباً! 👋 أنا مساعد تابي الذكي. اسأل أي سؤال متعلق بخدمة العملاء وسأقدم لك إجابة احترافية بناءً على المراجع المتوفرة.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="chat-input-area">
+                        <div class="input-group">
+                            <textarea 
+                                id="userInput" 
+                                class="chat-input" 
+                                placeholder="اكتب سؤالك هنا..."
+                                rows="3"
+                            ></textarea>
+                            <button class="send-btn" id="sendBtn">إرسال</button>
+                        </div>
+                        <div class="input-hints">
+                            <span class="hint">💡 استخدم أسئلة واضحة ومحددة للحصول على أفضل النتائج</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dashboard Tab -->
+            <div class="tab-content" id="dashboard-tab">
+                <div class="dashboard-container">
+                    <div class="dashboard-header">
+                        <h2>📊 لوحة التحكم</h2>
+                        <div class="dashboard-stats">
+                            <div class="stat-card">
+                                <div class="stat-value" id="refCount">0</div>
+                                <div class="stat-label">المراجع المضافة</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-value" id="convCount">0</div>
+                                <div class="stat-label">المحادثات</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="dashboard-content">
+                        <div class="dashboard-section">
+                            <h3>📝 آخر المحادثات</h3>
+                            <div class="conversations-list" id="conversationsList">
+                                <p class="empty-state">لا توجد محادثات بعد</p>
+                            </div>
+                        </div>
+
+                        <div class="dashboard-section">
+                            <h3>📚 المراجع المضافة</h3>
+                            <div class="references-preview" id="referencesPreview">
+                                <p class="empty-state">لم تضف أي مراجع بعد</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- References Management Tab -->
+            <div class="tab-content" id="references-tab">
+                <div class="references-container">
+                    <div class="references-header">
+                        <h2>📚 إدارة المراجع</h2>
+                        <button class="btn btn-primary" id="addRefBtn">+ إضافة مرجع جديد</button>
+                    </div>
+
+                    <!-- Add Reference Form -->
+                    <div class="add-reference-form" id="addRefForm" style="display: none;">
+                        <div class="form-group">
+                            <label for="refTitle">عنوان المرجع</label>
+                            <input type="text" id="refTitle" placeholder="أدخل عنوان المرجع">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="refCategory">الفئة</label>
+                            <select id="refCategory">
+                                <option value="General">عام</option>
+                                <option value="Payments">المدفوعات</option>
+                                <option value="Disputes">المنازعات</option>
+                                <option value="Collections">التحصيل</option>
+                                <option value="Account">الحساب</option>
+                                <option value="Technical">مشاكل تقنية</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="refContent">محتوى المرجع</label>
+                            <textarea id="refContent" placeholder="أدخل محتوى المرجع..." rows="6"></textarea>
+                        </div>
+
+                        <div class="form-actions">
+                            <button class="btn btn-success" id="saveRefBtn">حفظ المرجع</button>
+                            <button class="btn btn-secondary" id="cancelRefBtn">إلغاء</button>
+                        </div>
+                    </div>
+
+                    <!-- References List -->
+                    <div class="references-list" id="referencesList">
+                        <p class="empty-state">لم تضف أي مراجع بعد</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Footer -->
+        <footer class="app-footer">
+            <p>© 2026 Tabby Smart Assistant - جميع الحقوق محفوظة</p>
+            <p class="footer-hint">💾 البيانات مخزنة بشكل آمن في Google Sheets</p>
+        </footer>
+    </div>
+
+    <!-- Loading Spinner -->
+    <div class="loading-spinner" id="loadingSpinner">
+        <div class="spinner"></div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div class="toast" id="toast"></div>
+
+    <script src="config.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
